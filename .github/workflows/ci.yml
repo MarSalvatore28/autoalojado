@@ -31,7 +31,6 @@ jobs:
           sqlite3 --version
       - name: Pruebas con bats
         run: test/bats/bin/bats --print-output-on-failure test/
-        run: test/bats/bin/bats --print-output-on-failure test/
 
   nginx:
     runs-on: ubuntu-latest
