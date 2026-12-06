@@ -1,0 +1,53 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sintaxis (bash -n)
+        run: git ls-files '*.sh' | xargs -n1 bash -n
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          git ls-files '*.sh' | xargs shellcheck -x
+
+  bats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pruebas con bats
+        run: test/bats/bin/bats --print-output-on-failure test/
+
+  nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plantilla de nginx con nginx -t
+        run: test/validar-nginx.sh
+
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        run: POSTGRES_PASSWORD=prueba docker compose -f postgres/docker-compose.yml config
+      - name: Sin contraseña no arranca
+        run: |
+          if docker compose -f postgres/docker-compose.yml config >/dev/null 2>&1; then
+            echo "docker compose config debió fallar sin POSTGRES_PASSWORD"
+            exit 1
+          fi
+      - name: Solo escucha en 127.0.0.1
+        run: |
+          POSTGRES_PASSWORD=prueba docker compose -f postgres/docker-compose.yml config --format json \
+            | jq -e '.services.postgres.ports | all(.host_ip == "127.0.0.1")'
