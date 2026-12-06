@@ -269,7 +269,7 @@ En el DNS, `app.ejemplo.com` apunta a la IP del VPS. Luego, en el servidor como 
 
 ```bash
 cd /opt/autoalojado
-sudo ./nueva-app.sh teleconsulta app.ejemplo.com 3001
+sudo ./nueva-app.sh teleconsulta app.ejemplo.com 3001 --script src/index.js
 ```
 
 ```
@@ -289,10 +289,9 @@ sudo ./nueva-app.sh teleconsulta app.ejemplo.com 3001
     La app teleconsulta responderá en https://app.ejemplo.com cuando la despliegues.
 ```
 
-Si su archivo de entrada no es `index.js`, agrega `--script` con la ruta correcta (es el `main` de su `package.json`). Base de datos y variables:
+El archivo de entrada de teleconsulta es `src/index.js`, por eso va `--script`. No usa base de datos, así que no hace falta `crear-base.sh`; solo revisar las variables:
 
 ```bash
-sudo ./postgres/crear-base.sh teleconsulta
 nano /srv/apps/teleconsulta/shared/.env
 ```
 
@@ -318,10 +317,10 @@ Primer despliegue:
     teleconsulta corre el release 20261206153000 (commit 3f2a9c1).
 ```
 
-Para el WebSocket no hay que configurar nada más: el sitio de nginx ya pasa los encabezados `Upgrade` y `Connection` y deja las conexiones abiertas hasta una hora sin tráfico. Para probarlo desde tu máquina, con la ruta del socket de la app:
+Para el WebSocket no hay que configurar nada más: el sitio de nginx ya pasa los encabezados `Upgrade` y `Connection` y deja las conexiones abiertas hasta una hora sin tráfico. Para probarlo desde tu máquina (teleconsulta escucha el socket en `/ws`):
 
 ```bash
-npx wscat -c wss://app.ejemplo.com/RUTA-DEL-SOCKET
+npx wscat -c wss://app.ejemplo.com/ws
 ```
 
 En los siguientes despliegues basta con:
