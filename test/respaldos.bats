@@ -100,6 +100,14 @@ conservados() {
   [ "$status" -eq 1 ]
 }
 
+@test "también reconoce los .tar.gz de respaldo-archivos.sh" {
+  [ "$(fecha_de_respaldo contesta_20261206-034500.tar.gz)" = 20261206034500 ]
+  [ "$(base_desde_respaldo /var/backups/archivos/contesta/contesta_20261206-034500.tar.gz)" = contesta ]
+  run respaldos_a_borrar 1 0 mostrador_20261206-034500.tar.gz mostrador_20261205-034500.tar.gz \
+    mostrador_20261204-034500.tar.gz.parcial
+  [ "$output" = "mostrador_20261205-034500.tar.gz" ]
+}
+
 @test "semana ISO" {
   [ "$(semana_iso 20261129)" = 2026-48 ]
   [ "$(semana_iso 20261130)" = 2026-49 ]

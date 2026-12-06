@@ -82,6 +82,14 @@ setup() {
   run rellenar_plantilla "$PLANTILLAS/respaldo-postgres.timer" HORARIO='*-*-* 03:15:00'
   [ "$status" -eq 0 ]
   [[ $output == *"OnCalendar=*-*-* 03:15:00"* ]]
+  run rellenar_plantilla "$PLANTILLAS/respaldo-archivos.service" NOMBRE=contesta \
+    SCRIPT_RESPALDO=/opt/autoalojado/archivos/respaldo-archivos.sh
+  [ "$status" -eq 0 ]
+  [[ $output == *"ExecStart=/opt/autoalojado/archivos/respaldo-archivos.sh contesta"* ]]
+  run rellenar_plantilla "$PLANTILLAS/respaldo-archivos.timer" NOMBRE=contesta HORARIO='*-*-* 03:45:00'
+  [ "$status" -eq 0 ]
+  [[ $output == *"OnCalendar=*-*-* 03:45:00"* ]]
+  [[ $output == *"Persistent=true"* ]]
 }
 
 @test "ninguna plantilla usa un marcador que los scripts no conozcan" {

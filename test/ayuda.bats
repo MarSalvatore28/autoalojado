@@ -7,7 +7,8 @@ setup() {
 }
 
 SCRIPTS=(preparar-servidor.sh nueva-app.sh desplegar.sh revertir.sh estado.sh
-  postgres/crear-base.sh postgres/respaldo-postgres.sh postgres/restaurar-postgres.sh)
+  postgres/crear-base.sh postgres/respaldo-postgres.sh postgres/restaurar-postgres.sh
+  archivos/respaldo-archivos.sh archivos/restaurar-archivos.sh)
 
 @test "todos los scripts responden a --ayuda con código 0" {
   for s in "${SCRIPTS[@]}"; do

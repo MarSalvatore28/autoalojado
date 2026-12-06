@@ -126,6 +126,55 @@ esac'
   [[ $output == *"pg_restore --clean"* ]]
 }
 
+# app_con_sqlite: app demo con shared/datos, una base (solo la cabecera, para no
+# depender de sqlite3) y una foto.
+app_con_sqlite() {
+  crear_app_falsa demo
+  local dir="$AUTOALOJADO_RAIZ/srv/apps/demo"
+  echo 'COMPARTIDOS="datos"' >> "$dir/app.conf"
+  mkdir -p "$dir/shared/datos"
+  printf 'SQLite format 3\000' > "$dir/shared/datos/app.db"
+  echo jpg > "$dir/shared/datos/foto.jpg"
+}
+
+@test "respaldo-archivos.sh --simular no cambia nada" {
+  app_con_sqlite
+  mkdir -p "$AUTOALOJADO_RAIZ/var/backups/archivos/demo"
+  for d in 01 02 03; do
+    : > "$AUTOALOJADO_RAIZ/var/backups/archivos/demo/demo_202611${d}-034500.tar.gz"
+  done
+  export RESPALDOS_ARCHIVOS_DIARIOS=1 RESPALDOS_ARCHIVOS_SEMANALES=0
+  sin_cambios "$RAIZ_REPO/archivos/respaldo-archivos.sh" --simular demo
+  [ "$status" -eq 0 ]
+  [[ $output == *"bases SQLite: datos/app.db"* ]]
+  [[ $output == *"[simular] sqlite3 "*"datos/app.db .backup"* ]]
+  [[ $output == *"[simular] tar -czf "*"demo_"*".tar.gz"* ]]
+  [[ $output == *"[simular] rm -f "*"demo_20261101-034500.tar.gz"* ]]
+  [[ $output == *"Fue una simulación"* ]]
+}
+
+@test "respaldo-archivos.sh --instalar-timer --simular no cambia nada" {
+  app_con_sqlite
+  sin_cambios "$RAIZ_REPO/archivos/respaldo-archivos.sh" --instalar-timer --simular demo
+  [ "$status" -eq 0 ]
+  [[ $output == *"respaldo-archivos-demo.timer"* ]]
+}
+
+@test "restaurar-archivos.sh --simular no cambia nada" {
+  app_con_sqlite
+  local resp="$AUTOALOJADO_RAIZ/var/backups/archivos/demo" fuente="$BATS_TEST_TMPDIR/fuente"
+  mkdir -p "$resp" "$fuente/datos"
+  echo jpg > "$fuente/datos/foto.jpg"
+  printf 'APP=demo\nFECHA=20261206-034500\nCARPETAS="datos"\nENV=0\n' > "$fuente/.respaldo.conf"
+  tar -czf "$resp/demo_20261206-034500.tar.gz" -C "$fuente" .respaldo.conf datos
+  sin_cambios "$RAIZ_REPO/archivos/restaurar-archivos.sh" --simular --si demo
+  [ "$status" -eq 0 ]
+  [[ $output == *"[simular] pm2 stop demo"* ]]
+  [[ $output == *"[simular] apartar shared/datos como shared/datos.antes-de-restaurar-"* ]]
+  [[ $output == *"[simular] pm2 restart demo"* ]]
+  [[ $output == *"Fue una simulación"* ]]
+}
+
 @test "estado.sh --simular no cambia nada" {
   crear_app_falsa demo
   sin_cambios "$RAIZ_REPO/estado.sh" --simular
