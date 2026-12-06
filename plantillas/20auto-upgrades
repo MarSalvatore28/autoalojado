@@ -1,0 +1,5 @@
+// Lo instala preparar-servidor.sh. Actualiza la lista de paquetes y aplica las
+// actualizaciones de seguridad cada día (lo que diga 50unattended-upgrades).
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";

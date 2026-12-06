@@ -1,0 +1,10 @@
+# Lo instala preparar-servidor.sh en /etc/fail2ban/jail.d/autoalojado.local.
+# Quien falla 5 veces en 10 minutos queda bloqueado una hora.
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+backend = systemd
