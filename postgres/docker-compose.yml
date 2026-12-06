@@ -1,0 +1,36 @@
+# PostgreSQL para las apps del servidor. Solo escucha en 127.0.0.1: las apps
+# llegan por localhost y desde internet no se ve el puerto 5432.
+#
+# La contraseña del superusuario va en postgres/.env (ver .env.ejemplo).
+# Levantar:  sudo docker compose up -d   (desde esta carpeta)
+
+name: autoalojado
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: autoalojado-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en postgres/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  datos:
