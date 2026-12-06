@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo diario de los archivos compartidos de {{NOMBRE}} (autoalojado)
+
+[Timer]
+OnCalendar={{HORARIO}}
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -102,7 +102,7 @@ listo "Ubuntu $SO_VERSION ($SO_NOMBRE)"
 export DEBIAN_FRONTEND=noninteractive
 ejecutar apt-get update -q
 ejecutar apt-get install -y -q ca-certificates curl gnupg git openssl ufw \
-  fail2ban python3-systemd unattended-upgrades nginx certbot
+  fail2ban python3-systemd unattended-upgrades nginx certbot sqlite3
 
 if [[ -n $ZONA ]]; then
   ejecutar timedatectl set-timezone "$ZONA"

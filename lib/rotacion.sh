@@ -52,22 +52,23 @@ release_anterior() {
   printf '%s\n' "$mejor"
 }
 
-# Los respaldos se llaman <base>_AAAAMMDD-HHMMSS.dump (o .sql.gz para los globales).
+# Los respaldos se llaman <base>_AAAAMMDD-HHMMSS.dump (o .sql.gz para los globales
+# de Postgres y .tar.gz para los archivos de una app).
 fecha_de_respaldo() {
   local nombre
   nombre=$(basename "${1-}")
-  if [[ $nombre =~ _([0-9]{8})-([0-9]{6})\.(dump|sql\.gz)$ ]]; then
+  if [[ $nombre =~ _([0-9]{8})-([0-9]{6})\.(dump|sql\.gz|tar\.gz)$ ]]; then
     printf '%s%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
     return 0
   fi
   return 1
 }
 
-# base_desde_respaldo <archivo>: el nombre de la base según el nombre del archivo.
+# base_desde_respaldo <archivo>: el nombre de la base (o de la app) según el nombre del archivo.
 base_desde_respaldo() {
   local nombre
   nombre=$(basename "${1-}")
-  if [[ $nombre =~ ^(.+)_[0-9]{8}-[0-9]{6}\.(dump|sql\.gz)$ ]]; then
+  if [[ $nombre =~ ^(.+)_[0-9]{8}-[0-9]{6}\.(dump|sql\.gz|tar\.gz)$ ]]; then
     printf '%s\n' "${BASH_REMATCH[1]}"
     return 0
   fi

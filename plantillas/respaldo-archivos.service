@@ -1,0 +1,9 @@
+[Unit]
+Description=Respaldo de los archivos compartidos de {{NOMBRE}} (autoalojado)
+
+[Service]
+Type=oneshot
+ExecStart={{SCRIPT_RESPALDO}} {{NOMBRE}}
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
