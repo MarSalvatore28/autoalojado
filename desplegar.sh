@@ -100,7 +100,7 @@ en_release() {
     return 0
   fi
   (
-    cd "$DIR_REL"
+    cd "$DIR_REL" || exit 1
     exportar_env "$DIR_APP/shared/.env"
     export NODE_ENV=production
     "$@"

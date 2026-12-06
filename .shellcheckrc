@@ -1,0 +1,4 @@
+# Para que shellcheck encuentre lib/ desde cualquier carpeta del repo.
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/..
