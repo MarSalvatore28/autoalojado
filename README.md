@@ -2,7 +2,7 @@
 
 [![Pruebas](https://github.com/MarSalvatore28/autoalojado/actions/workflows/ci.yml/badge.svg)](https://github.com/MarSalvatore28/autoalojado/actions/workflows/ci.yml)
 
-Scripts en bash y una guía para publicar aplicaciones Node.js en tu propio servidor: un VPS con Ubuntu 22.04 o 24.04, nginx con HTTPS, pm2, PostgreSQL en Docker, despliegues que vuelven solos al release anterior si algo sale mal y respaldos diarios de la base.
+Scripts en bash y una guía para publicar aplicaciones Node.js en tu propio servidor: un VPS con Ubuntu 22.04 o 24.04, nginx con HTTPS, pm2, PostgreSQL en Docker, despliegues que vuelven solos al release anterior si algo sale mal y respaldos diarios de la base y de los archivos de cada app (SQLite incluido).
 
 Es para quien tiene una app Node y quiere tenerla en un VPS de 5 a 10 USD al mes, sin depender de una plataforma que cambie precios o límites. Necesitas saber lo básico de la terminal y de SSH; lo demás está en la guía.
 
@@ -18,6 +18,8 @@ Es para quien tiene una app Node y quiere tenerla en un VPS de 5 a 10 USD al mes
 | `postgres/crear-base.sh` | Crea la base y el usuario de una app y deja `DATABASE_URL` en su `.env` |
 | `postgres/respaldo-postgres.sh` | `pg_dump` de cada base con rotación, copia opcional con rclone y timer de systemd |
 | `postgres/restaurar-postgres.sh` | Restaura un respaldo |
+| `archivos/respaldo-archivos.sh` | `.tar.gz` de las carpetas compartidas de una app, con copia en caliente de cada base SQLite, rotación y timer de systemd por app |
+| `archivos/restaurar-archivos.sh` | Restaura esas carpetas: detiene la app, aparta lo que había, la arranca y prueba su salud |
 
 Todos los scripts aceptan `--ayuda` y `--simular` (muestra lo que haría sin tocar nada). Se pueden correr dos veces sin romper nada: lo que ya está hecho se salta.
 
@@ -46,6 +48,7 @@ Códigos de salida: `0` bien, `1` falló algo, `2` uso incorrecto o datos no vá
 │   Docker: PostgreSQL 17 en 127.0.0.1:5432                   │
 │                     │                                       │
 │   timer diario ──>  /var/backups/postgres ──> rclone (opc.) │
+│   timer por app ──> /var/backups/archivos ──> rclone (opc.) │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -152,6 +155,13 @@ sudo ./postgres/respaldo-postgres.sh --instalar-timer
 sudo systemctl start respaldo-postgres.service    # el primero, para probar
 ```
 
+Si la app guarda archivos en `shared/` (subidas, una base SQLite), respáldalos también:
+
+```bash
+sudo ./archivos/respaldo-archivos.sh --instalar-timer miapp
+sudo systemctl start respaldo-archivos-miapp.service
+```
+
 ### Lo que tu app necesita
 
 - Escuchar en `process.env.PORT`.
@@ -227,6 +237,39 @@ sudo docker exec autoalojado-postgres createdb -U postgres prueba_restauracion
 sudo ./postgres/restaurar-postgres.sh --sin-copia ARCHIVO.dump prueba_restauracion
 sudo docker exec autoalojado-postgres dropdb -U postgres prueba_restauracion
 ```
+
+## Respaldos de archivos y SQLite
+
+Lo que una app guarda en sus carpetas compartidas (las de `nueva-app.sh --compartir "datos"`) no está en Postgres, así que `respaldo-postgres.sh` no lo cubre. Para eso está `archivos/respaldo-archivos.sh <app>`:
+
+- Lee las carpetas de `COMPARTIDOS` en `/srv/apps/<app>/app.conf` y las guarda en `/var/backups/archivos/<app>/<app>_AAAAMMDD-HHMMSS.tar.gz` (carpeta de root con permisos 700, archivo 600). `shared/.env` no entra salvo que pidas `--con-env`.
+- Cada base SQLite que encuentra (`*.db`, `*.sqlite` o `*.sqlite3` que empiecen con `SQLite format 3`) se copia con `sqlite3 <base> ".backup ..."` y la copia se revisa con `PRAGMA integrity_check`. Copiar el `.db` con tar mientras la app escribe puede dejar una base rota y, en modo WAL, sin lo último que está en el `-wal`; `.backup` saca una copia consistente con la app corriendo e incluye lo confirmado en el WAL. Los `-wal`, `-shm` y `-journal` de la base viva no se guardan.
+- Si una base no se puede copiar o no pasa `integrity_check`, no se guarda el respaldo, no se borra ninguno de los anteriores y el script termina con código 1 (en el timer queda como servicio fallido en `systemctl --failed` y en `journalctl`).
+- Antes de dejarlo en su lugar, revisa que el `.tar.gz` se pueda leer. Se escribe como `.parcial` y solo se renombra si está bien.
+- Rotación: se conserva el más reciente de cada uno de los últimos 14 días y el más reciente de cada una de las últimas 4 semanas. Se cambia con `RESPALDOS_ARCHIVOS_DIARIOS` y `RESPALDOS_ARCHIVOS_SEMANALES` en `/etc/autoalojado.conf`; la carpeta, con `DIR_RESPALDOS_ARCHIVOS`.
+- Si está puesto `RCLONE_DESTINO`, copia los respaldos de la app a `<RCLONE_DESTINO>/archivos/<app>`.
+
+`sqlite3` lo instala `preparar-servidor.sh`; en un servidor preparado antes: `sudo apt install sqlite3`.
+
+```bash
+sudo ./archivos/respaldo-archivos.sh --simular miapp     # qué carpetas y bases encuentra
+sudo ./archivos/respaldo-archivos.sh miapp               # un respaldo ahora
+sudo ./archivos/respaldo-archivos.sh --lista miapp       # los respaldos que hay
+sudo ./archivos/respaldo-archivos.sh --instalar-timer miapp
+```
+
+El timer es uno por app (`respaldo-archivos-<app>.timer`) y corre todos los días a las 03:45 con hasta 10 minutos de variación, media hora después del de Postgres; si el servidor estaba apagado, corre al encenderse. Para otro horario: `--instalar-timer --horario "*-*-* 04:00:00" miapp`. Para quitarlo: `--quitar-timer miapp`. Para ver cómo le fue: `journalctl -u respaldo-archivos-miapp.service`.
+
+### Restaurar archivos
+
+```bash
+sudo ./archivos/restaurar-archivos.sh miapp                                   # el más reciente
+sudo ./archivos/restaurar-archivos.sh miapp miapp_20261206-034500.tar.gz      # uno en particular
+```
+
+`restaurar-archivos.sh` primero revisa que el respaldo se pueda leer, que sea de esa app y que cada base pase `integrity_check`; si algo falla, no toca nada. Después pide confirmar (o `--si`), detiene la app en pm2, aparta cada carpeta actual como `shared/<carpeta>.antes-de-restaurar-<fecha>`, pone la del respaldo con dueño `despliegue`, arranca la app y prueba su ruta de salud. Si la app no responde, termina con código 1 y dice cómo volver a las carpetas apartadas. Con `--sin-copia` lo apartado se borra al final.
+
+Solo toca las carpetas que vienen en el respaldo, y `shared/.env` solo si se respaldó con `--con-env`. Las carpetas apartadas no se borran solas: cuando veas que todo está bien, bórralas a mano.
 
 ## Decisiones
 
@@ -349,11 +392,11 @@ cd autoalojado
 test/bats/bin/bats test/
 ```
 
-Cubren el relleno de plantillas (que no quede ningún `{{marcador}}`), las validaciones, qué releases se borran (los 5 más nuevos y nunca el activo), la rotación de respaldos, que `--simular` no escriba nada ni llame a comandos que cambien el sistema, y los flujos de `nueva-app.sh`, `desplegar.sh` y `revertir.sh` sobre un servidor de mentira: una carpeta que hace de `/` y versiones falsas de git, npm, pm2, curl, nginx, certbot y systemctl.
+Cubren el relleno de plantillas (que no quede ningún `{{marcador}}`), las validaciones, qué releases se borran (los 5 más nuevos y nunca el activo), la rotación de respaldos, el respaldo y la restauración de archivos con bases SQLite de verdad (en modo WAL, con un escritor abierto y con una base dañada), que `--simular` no escriba nada ni llame a comandos que cambien el sistema, y los flujos de `nueva-app.sh`, `desplegar.sh` y `revertir.sh` sobre un servidor de mentira: una carpeta que hace de `/` y versiones falsas de git, npm, pm2, curl, nginx, certbot y systemctl.
 
 En GitHub Actions, además, corren `shellcheck` sobre todos los `.sh`, `nginx -t` con las plantillas rellenas dentro de un contenedor `nginx:stable` (con certificados autofirmados) y `docker compose config` sobre el compose de Postgres.
 
-En Windows con Git Bash corren casi todas; las de despliegue se saltan porque necesitan enlaces simbólicos reales.
+En Windows con Git Bash corren casi todas; las de despliegue se saltan porque necesitan enlaces simbólicos reales. Las de archivos necesitan `sqlite3` instalado; si no está, se saltan.
 
 ## Estructura
 
@@ -370,6 +413,7 @@ lib/rotacion.sh           qué releases y qué respaldos borrar
 lib/config.sh             lectura de archivos CLAVE=valor
 plantillas/               nginx, pm2, .env, systemd, SSH, fail2ban y configuración
 postgres/                 docker-compose.yml y scripts de base, respaldo y restauración
+archivos/                 respaldo y restauración de las carpetas compartidas y SQLite
 test/                     pruebas con bats (bats-core en test/bats)
 .github/workflows/ci.yml  shellcheck, bats, nginx -t y docker compose config
 ```
