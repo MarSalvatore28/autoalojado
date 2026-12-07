@@ -16,7 +16,10 @@ setup() {
   [[ $output == *"server_name app.ejemplo.com;"* ]]
   [[ $output == *"ssl_certificate     /etc/letsencrypt/live/app.ejemplo.com/fullchain.pem;"* ]]
   [[ $output == *"client_max_body_size 25m;"* ]]
-  [[ $output == *"expires 7d;"* ]]
+  # La caché por defecto solo vale si la app no manda su propio Cache-Control.
+  [[ $output == *'map $upstream_http_cache_control $caducidad_3001 {'* ]]
+  [[ $output == *'""      7d;'* ]]
+  [[ $output == *'expires $caducidad_3001;'* ]]
 }
 
 @test "nginx-app.conf trae WebSocket, encabezados de seguridad y gzip" {
